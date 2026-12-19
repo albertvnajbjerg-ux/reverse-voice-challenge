@@ -11,22 +11,13 @@
 </head>
 <body>
   <main class="app">
-    <h1>Baglæns</h1>
-    <p class="help">Tryk <strong>Optag</strong> og sig noget. <strong>Afspil bagvendt</strong> hører det baglæns. Tryk <strong>Optag</strong> igen for selv at prøve.</p>
-
     <div class="buttons">
-      <button id="recordBtn" type="button" aria-label="Optag">Optag</button>
-      <button id="playReversedBtn" type="button" aria-label="Afspil bagvendt" disabled>Afspil bagvendt</button>
-      <button id="playForwardBtn" type="button" aria-label="Afspil" disabled>Afspil</button>
+      <button id="recordBtn" type="button">Optag</button>
+      <button id="playReversedBtn" type="button" disabled>Afspil bagvendt</button>
+      <button id="playForwardBtn" type="button" disabled>Afspil</button>
     </div>
-
-    <p class="status" id="status" role="status" aria-live="polite">Tryk Optag og sig noget.</p>
-    <p class="timer" id="timer" aria-hidden="true" hidden>0:00</p>
+    <p class="sr-only" id="status" role="status" aria-live="polite"></p>
   </main>
-
-  <noscript>
-    <p class="noscript">Appen kræver JavaScript.</p>
-  </noscript>
 
   <script src="audio-utils.js"></script>
   <script src="app.js"></script>

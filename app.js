@@ -1,7 +1,7 @@
 /*
  * Baglæns
  *
- * Tre knapper, én side:
+ * Tre knapper, ingen anden synlig tekst:
  *   Optag            – optager mikrofonen.
  *   Afspil bagvendt  – spiller optagelsen baglæns.
  *   Afspil           – spiller optagelsen som den blev sagt.
@@ -14,6 +14,7 @@
   var A = window.BaglaensAudio;
   var MAX_SECONDS = 20;
 
+  // Beskeder til skjult status (skærmlæser) og til fejlmarkering af Optag-knappen.
   var MSG = {
     idle: 'Tryk Optag og sig noget.',
     preparing: 'Klargør mikrofonen …',
@@ -35,7 +36,6 @@
     recordBtn: $('recordBtn'),
     playReversedBtn: $('playReversedBtn'),
     playForwardBtn: $('playForwardBtn'),
-    timer: $('timer'),
     status: $('status')
   };
 
@@ -50,12 +50,11 @@
   var currentClip = null; // { forward, reversed, duration, silent }
   var currentPlayback = null; // { source, mode }
   var recordingsMade = 0;
+  var errorFlashTimer = 0;
 
   var mediaStream = null;
   var mediaRecorder = null;
   var runToken = 0;
-  var recordStart = 0;
-  var recordRaf = 0;
   var recordAutoStop = 0;
 
   /* ------------------------------------------------------------------ *
@@ -65,6 +64,15 @@
   function setStatus(text, kind) {
     el.status.textContent = text;
     el.status.classList.toggle('error', kind === 'error');
+    window.clearTimeout(errorFlashTimer);
+    if (kind === 'error') {
+      el.recordBtn.classList.add('is-error');
+      errorFlashTimer = window.setTimeout(function () {
+        el.recordBtn.classList.remove('is-error');
+      }, 2500);
+    } else {
+      el.recordBtn.classList.remove('is-error');
+    }
   }
 
   function updateUi() {
@@ -90,16 +98,6 @@
       'aria-label',
       forwardActive ? 'Stop afspilningen' : 'Afspil'
     );
-
-    if (state.recording || state.busy) {
-      el.timer.hidden = false;
-    } else if (currentClip) {
-      el.timer.hidden = false;
-      el.timer.textContent = A.formatTime(currentClip.duration);
-    } else {
-      el.timer.hidden = true;
-      el.timer.textContent = '0:00';
-    }
   }
 
   function afterPlaybackMessage() {
@@ -246,13 +244,6 @@
     return '';
   }
 
-  function tickTimer() {
-    if (!state.recording) return;
-    var elapsed = (performance.now() - recordStart) / 1000;
-    el.timer.textContent = A.formatTime(Math.min(elapsed, MAX_SECONDS));
-    recordRaf = requestAnimationFrame(tickTimer);
-  }
-
   function stopStream() {
     if (!mediaStream) return;
     mediaStream.getTracks().forEach(function (track) {
@@ -370,11 +361,8 @@
     mediaRecorder = recorder;
     currentClip = null;
     state.recording = true;
-    recordStart = performance.now();
-    el.timer.textContent = '0:00';
     setStatus(MSG.recording);
     updateUi();
-    tickTimer();
 
     recordAutoStop = window.setTimeout(function () {
       if (state.recording) stopRecording();
@@ -385,7 +373,6 @@
     if (!state.recording) return;
     state.recording = false;
     window.clearTimeout(recordAutoStop);
-    cancelAnimationFrame(recordRaf);
     state.busy = true;
     setStatus(MSG.processing);
     updateUi();

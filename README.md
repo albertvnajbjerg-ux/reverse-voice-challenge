@@ -1,6 +1,6 @@
 # Baglæns
 
-En meget enkel webapp med tre knapper:
+En meget enkel webapp med tre store knapper – og ingen anden synlig tekst:
 
 - **Optag** – sig en lille sætning.
 - **Afspil bagvendt** – hør sætningen baglæns.
@@ -42,11 +42,11 @@ npx serve .
 
 ## Telefonvenlig
 
-- Tre store, almindelige knapper – ingen ikoner, menuer eller pynt.
-- Knapperne står under hinanden på telefonen og på række på brede skærme og i landskab.
+- Tre store knapper og ikke andet synligt – ingen overskrift, hjælpetekst, timer, ikoner eller pynt.
+- Knapperne fylder skærmen: under hinanden i portræt og på række i landskab og på brede skærme.
 - Hele siden fylder skærmen (bruger `100dvh` og tager højde for sikkerhedszoner).
-- Ingen vandret scroll og ingen popups.
-- Klar besked, hvis mikrofonen er blokeret, eller hvis browseren ikke kan optage.
+- Ingen vandret scroll, ingen zoom-bøvl og ingen popups.
+- Hvis mikrofonen er blokeret, får Optag-knappen en rød kant i et par sekunder, og skærmlæsere får en forklaring.
 - Ingen tredjeparts-scripts, ingen netværkskald, ingen cookies.
 
 ## Sådan virker det teknisk
@@ -62,7 +62,7 @@ npx serve .
 
 | Fil | Indhold |
 | --- | --- |
-| `index.html` | Siden med de tre knapper |
+| `index.html` | Siden med de tre knapper (og en skjult status til skærmlæsere) |
 | `styles.css` | Enkel, nøgtern stil og mobil-layout |
 | `app.js` | Optagelse, vending, afspilning og UI |
 | `audio-utils.js` | Rene hjælpefunktioner: vending, trimning, bølgeform, WAV-kodning |
