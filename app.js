@@ -1,9 +1,10 @@
 /*
- * Baglæns · Reverse Voice Challenge
+ * Baglæns
  *
- * To knapper, én side:
- *   Optag  – optager mikrofonen og vender lyden om, så den er klar til afspilning.
- *   Afspil – spiller den baglænse version.
+ * Tre knapper, én side:
+ *   Optag            – optager mikrofonen.
+ *   Afspil bagvendt  – spiller optagelsen baglæns.
+ *   Afspil           – spiller optagelsen som den blev sagt.
  *
  * Al lyd håndteres lokalt i browseren og forsvinder, når fanen lukkes.
  */
@@ -16,12 +17,13 @@
   var MSG = {
     idle: 'Tryk Optag og sig noget.',
     preparing: 'Klargør mikrofonen …',
-    recording: 'Optager … tryk igen for at stoppe.',
+    recording: 'Optager …',
     processing: 'Vender lyden …',
-    ready: 'Klar! Tryk Afspil – så hører du det baglæns.',
-    playing: 'Spiller baglæns …',
-    tryYourself: 'Prøv selv: sig det baglæns, og tryk Afspil.',
-    again: 'Sjovt? Prøv igen – eller optag en ny sætning.',
+    ready: 'Klar. Tryk Afspil bagvendt for at høre det baglæns – eller Afspil for originalen.',
+    playingReversed: 'Spiller baglæns …',
+    playingForward: 'Spiller fremlæns …',
+    tryYourself: 'Prøv selv: sig det baglæns, og tryk Afspil bagvendt.',
+    again: 'Prøv igen – eller optag en ny sætning.',
     quiet: 'Det lød meget stille. Prøv igen tættere på mikrofonen.'
   };
 
@@ -31,24 +33,22 @@
 
   var el = {
     recordBtn: $('recordBtn'),
-    playBtn: $('playBtn'),
-    recordLabel: $('recordLabel'),
-    playLabel: $('playLabel'),
+    playReversedBtn: $('playReversedBtn'),
+    playForwardBtn: $('playForwardBtn'),
     timer: $('timer'),
-    timerText: $('timerText'),
     status: $('status')
   };
 
   var state = {
     recording: false,
-    playing: false,
+    playing: null, // null | 'reversed' | 'forward'
     busy: false, // true mens optagelsen afkodes
     starting: false // true mens der ventes på mikrofonadgang
   };
 
   var audioCtx = null;
   var currentClip = null; // { forward, reversed, duration, silent }
-  var currentPlayback = null; // { source }
+  var currentPlayback = null; // { source, mode }
   var recordingsMade = 0;
 
   var mediaStream = null;
@@ -64,33 +64,41 @@
 
   function setStatus(text, kind) {
     el.status.textContent = text;
-    el.status.classList.toggle('is-error', kind === 'error');
+    el.status.classList.toggle('error', kind === 'error');
   }
 
   function updateUi() {
     var unavailable = state.busy || state.starting;
+    var canPlay = !!currentClip && !state.recording && !unavailable;
 
-    el.recordBtn.classList.toggle('is-recording', state.recording);
     el.recordBtn.disabled = unavailable;
-    el.recordLabel.textContent = state.recording ? 'Stop' : 'Optag';
+    el.recordBtn.textContent = state.recording ? 'Stop' : 'Optag';
     el.recordBtn.setAttribute('aria-label', state.recording ? 'Stop optagelsen' : 'Optag');
-    el.recordBtn.setAttribute('aria-pressed', state.recording ? 'true' : 'false');
 
-    el.playBtn.classList.toggle('is-playing', state.playing);
-    el.playBtn.disabled = !currentClip || state.recording || unavailable;
-    el.playLabel.textContent = state.playing ? 'Stop' : 'Afspil';
-    el.playBtn.setAttribute('aria-label', state.playing ? 'Stop afspilningen' : 'Afspil baglæns');
-    el.playBtn.setAttribute('aria-pressed', state.playing ? 'true' : 'false');
+    var reversedActive = state.playing === 'reversed';
+    el.playReversedBtn.disabled = !canPlay;
+    el.playReversedBtn.textContent = reversedActive ? 'Stop' : 'Afspil bagvendt';
+    el.playReversedBtn.setAttribute(
+      'aria-label',
+      reversedActive ? 'Stop afspilningen' : 'Afspil bagvendt'
+    );
 
-    el.timer.classList.toggle('is-recording', state.recording);
+    var forwardActive = state.playing === 'forward';
+    el.playForwardBtn.disabled = !canPlay;
+    el.playForwardBtn.textContent = forwardActive ? 'Stop' : 'Afspil';
+    el.playForwardBtn.setAttribute(
+      'aria-label',
+      forwardActive ? 'Stop afspilningen' : 'Afspil'
+    );
+
     if (state.recording || state.busy) {
       el.timer.hidden = false;
     } else if (currentClip) {
       el.timer.hidden = false;
-      el.timerText.textContent = A.formatTime(currentClip.duration);
+      el.timer.textContent = A.formatTime(currentClip.duration);
     } else {
       el.timer.hidden = true;
-      el.timerText.textContent = '0:00';
+      el.timer.textContent = '0:00';
     }
   }
 
@@ -131,7 +139,7 @@
   function stopPlayback() {
     var playback = currentPlayback;
     currentPlayback = null;
-    state.playing = false;
+    state.playing = null;
     if (!playback) return;
     playback.source.onended = null;
     try {
@@ -142,7 +150,11 @@
     } catch (e) {}
   }
 
-  function playReversed() {
+  function bufferFor(mode) {
+    return mode === 'reversed' ? currentClip.reversed : currentClip.forward;
+  }
+
+  function playClip(mode) {
     if (!currentClip || state.recording || state.busy || state.starting) return;
 
     var ctx;
@@ -162,7 +174,7 @@
       var source;
       try {
         source = ctx.createBufferSource();
-        source.buffer = currentClip.reversed;
+        source.buffer = bufferFor(mode);
         source.connect(ctx.destination);
       } catch (e) {
         setStatus('Lyden kunne ikke afspilles. Prøv igen.', 'error');
@@ -170,11 +182,11 @@
         return;
       }
 
-      var playback = { source: source };
+      var playback = { source: source, mode: mode };
       source.onended = function () {
         if (currentPlayback !== playback) return;
         currentPlayback = null;
-        state.playing = false;
+        state.playing = null;
         try {
           source.disconnect();
         } catch (e) {}
@@ -183,15 +195,15 @@
       };
 
       currentPlayback = playback;
-      state.playing = true;
-      setStatus(MSG.playing);
+      state.playing = mode;
+      setStatus(mode === 'reversed' ? MSG.playingReversed : MSG.playingForward);
       updateUi();
 
       try {
         source.start();
       } catch (e) {
         currentPlayback = null;
-        state.playing = false;
+        state.playing = null;
         setStatus('Lyden kunne ikke afspilles. Prøv igen.', 'error');
         updateUi();
       }
@@ -199,12 +211,22 @@
 
     if (ctx.state === 'suspended') {
       ctx.resume().then(begin).catch(function () {
-        setStatus('Tryk på Afspil igen for at høre lyden.', 'error');
+        setStatus('Tryk igen for at høre lyden.', 'error');
         updateUi();
       });
     } else {
       begin();
     }
+  }
+
+  function onPlayClick(mode) {
+    if (state.playing === mode) {
+      stopPlayback();
+      setStatus(afterPlaybackMessage());
+      updateUi();
+      return;
+    }
+    playClip(mode);
   }
 
   /* ------------------------------------------------------------------ *
@@ -227,7 +249,7 @@
   function tickTimer() {
     if (!state.recording) return;
     var elapsed = (performance.now() - recordStart) / 1000;
-    el.timerText.textContent = A.formatTime(Math.min(elapsed, MAX_SECONDS));
+    el.timer.textContent = A.formatTime(Math.min(elapsed, MAX_SECONDS));
     recordRaf = requestAnimationFrame(tickTimer);
   }
 
@@ -349,7 +371,7 @@
     currentClip = null;
     state.recording = true;
     recordStart = performance.now();
-    el.timerText.textContent = '0:00';
+    el.timer.textContent = '0:00';
     setStatus(MSG.recording);
     updateUi();
     tickTimer();
@@ -483,14 +505,12 @@
     startRecording();
   });
 
-  el.playBtn.addEventListener('click', function () {
-    if (state.playing) {
-      stopPlayback();
-      setStatus(afterPlaybackMessage());
-      updateUi();
-      return;
-    }
-    playReversed();
+  el.playReversedBtn.addEventListener('click', function () {
+    onPlayClick('reversed');
+  });
+
+  el.playForwardBtn.addEventListener('click', function () {
+    onPlayClick('forward');
   });
 
   // Skjules fanen midt i en optagelse, stopper vi pænt og gør klippet klar.
