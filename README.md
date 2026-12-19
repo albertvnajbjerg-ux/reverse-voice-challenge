@@ -49,6 +49,22 @@ npx serve .
 - Hvis mikrofonen er blokeret, får Optag-knappen en rød kant i et par sekunder, og skærmlæsere får en forklaring.
 - Ingen tredjeparts-scripts, ingen netværkskald, ingen cookies.
 
+## Logo og hjemmeskærm på iPhone
+
+Logoet er en hvid lydbølge på en pink-lilla-blå baggrund, tegnet som SVG og lagt ud i de størrelser, iPhone og andre browsere bruger:
+
+| Fil | Størrelse | Bruges til |
+| --- | --- | --- |
+| `apple-touch-icon.png` | 180 × 180 | Ikon på iPhones hjemmeskærm (helt uden gennemsigtighed) |
+| `icon-192.png`, `icon-512.png` | 192 × 192, 512 × 512 | Web-app-manifest (Android m.fl.) |
+| `favicon-32x32.png`, `favicon.ico` | 32 × 32 samt 16–64 px | Browserfaner og gamle browsere |
+| `favicon.svg` | vektor | Skarpt ikon i moderne browsere |
+| `manifest.webmanifest` | – | Gør appen installerbar med navnet “Baglæns” |
+
+**Sådan får du logoet på iPhones hjemmeskærm:** åbn linket i Safari, tryk på Del-ikonet, vælg **Føj til hjemmeskærm** og tryk **Tilføj**. Appen åbner derefter i fuld skærm med logoet som ikon.
+
+`index.html` har de nødvendige links: `apple-touch-icon`, `icon`, `manifest` samt `apple-mobile-web-app-capable` og `apple-mobile-web-app-title`.
+
 ## Sådan virker det teknisk
 
 - **Optagelse:** `MediaRecorder` optager mikrofonen (WebM/Opus i Chrome og Firefox, MP4/AAC i Safari).
@@ -66,7 +82,10 @@ npx serve .
 | `styles.css` | Enkel, nøgtern stil og mobil-layout |
 | `app.js` | Optagelse, vending, afspilning og UI |
 | `audio-utils.js` | Rene hjælpefunktioner: vending, trimning, bølgeform, WAV-kodning |
-| `favicon.svg` | Ikon |
+| `favicon.svg`, `favicon.ico`, `favicon-32x32.png` | Faneeksikon |
+| `apple-touch-icon.png` | Ikon til iPhone-hjemmeskærmen (180 × 180) |
+| `icon-192.png`, `icon-512.png` | Ikoner til web-app-manifestet |
+| `manifest.webmanifest` | Navn, farver og ikoner til installation |
 | `tests/audio-utils.test.js` | Enhedstests til lydlogikken (kræver Node 18+) |
 
 ## Tests
